@@ -35,12 +35,14 @@ main{height:100%;display:flex;flex-direction:column}
 #views svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #acts{display:flex;gap:6px}#acts button{min-height:max(38px,var(--h));background:var(--bg)}#acts .go{flex:1;background:var(--red);font-size:16px}
 #bar{position:absolute!important;left:0;bottom:0;height:5px;width:0;padding:0!important;background:var(--red)}
+#stage>#next{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:clamp(78px,27%,136px);padding:0 4px 6px;border-radius:12px;background:var(--bg);text-align:center;line-height:1.15}#next i{display:block;aspect-ratio:1}#next b{display:block;font-size:13px;font-weight:400;color:var(--soft)}#next span{font-weight:600;font-size:13px}
 #wait{position:absolute;top:45%;width:100%;text-align:center;padding:0 12px}
 @container(max-height:300px){#cue{display:none}}
 @media(max-height:330px){#cue{display:none}}
 #app.busy #big{font-size:clamp(44px,17vw,76px)}
 </style>
 <section id="stage" aria-label="Exercise demonstration">
+ <div id="next" hidden><i></i><b>Next</b><span></span></div>
  <canvas id="cv" role="img" aria-label="3D figure demonstrating the move"></canvas>
  <p id="wait">Loading the 3D figure…</p>
  <div id="top"><div id="head"><h1 id="name">Arm swings</h1><div style="flex:none"><div id="big" class="num" role="timer">60</div><p id="unit">seconds</p></div></div><p id="cue"></p></div>
@@ -131,6 +133,7 @@ main{height:100%;display:flex;flex-direction:column}
    <div class="row"><label for="wt">Your weight</label><div style="display:flex;gap:4px"><input id="wt" type="number" inputmode="decimal" min="40" max="700"><select id="wu" aria-label="Weight unit"><option>lb</option><option>kg</option></select></div></div>
    <div class="row"><label for="pace">Jump pace</label><select id="pace"><option value=".8">Easy</option><option value="1">Steady</option><option value="1.2">Quick</option></select></div>
    <div class="row"><label for="vox">Spoken cues</label><input id="vox" type="checkbox"></div>
+   <div class="row"><label for="who">Voice</label><div style="display:flex;gap:4px;flex:0 1 210px"><select id="who" style="flex:1"></select><button id="hear">Try</button></div></div>
    <p class="note" id="vNote" hidden></p>
    <div class="row"><label for="snd">Beeps</label><input id="snd" type="checkbox"></div>
   </div>
@@ -331,8 +334,11 @@ function figure(){
  const wall=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.9,.05),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.32}));wall.position.set(0,.95,.425);sc.add(wall);
  let W=0,Hh=0;
  const place=(yaw,pit,D,ty,off=0)=>{cam.position.set(sin(yaw)*cos(pit)*D,ty+sin(pit)*D,cos(yaw)*cos(pit)*D);cam.lookAt(0,ty+off,0)};
- const g={pose,draw(m,t,yaw,pit,flip){const w=$('stage').clientWidth,h=$('stage').clientHeight;if(w!==W||h!==Hh){W=w;Hh=h;rn.setPixelRatio(min(2,devicePixelRatio||1));rn.setSize(w,h,false)}
-   pose({fist:m.fist,...m.f(t)});root.scale.x=flip?-1:1;line.visible=!!m.line;wall.visible=!!m.wall;wall.position.z=m.wall||0;mt.scale.setScalar(m.low?1.2:1);cam.aspect=w/h;cam.fov=28;const a=$('top').offsetHeight*.85,b=h-$('low').offsetHeight,ppm=min(max(50,b-a)/(m.tall?1.45:m.low?1.3:2.02),w/(m.low?2.35:1.75));cam.setViewOffset(w,h,0,h/2-(a+b)/2,w,h);place(yaw,pit,h/(2*tan(cam.fov*PI/360)*ppm),m.tall?.45:m.low?.32:.97);rn.render(sc,cam)},
+ const g={pose,draw(m,t,yaw,pit,flip,side=0){const w=$('stage').clientWidth,h=$('stage').clientHeight;if(w!==W||h!==Hh){W=w;Hh=h;rn.setPixelRatio(min(2,devicePixelRatio||1));rn.setSize(w,h,false)}
+   pose({fist:m.fist,...m.f(t)});root.scale.x=flip?-1:1;line.visible=!!m.line;wall.visible=!!m.wall;wall.position.z=m.wall||0;mt.scale.setScalar(m.low?1.2:1);cam.aspect=w/h;cam.fov=28;const a=$('top').offsetHeight*.85,b=h-$('low').offsetHeight,ppm=min(max(50,b-a)/(m.tall?1.45:m.low?1.3:2.02),(w-side)/(m.low?2.35:1.75));cam.setViewOffset(w,h,side/2,h/2-(a+b)/2,w,h);place(yaw,pit,h/(2*tan(cam.fov*PI/360)*ppm),m.tall?.45:m.low?.32:.97);rn.render(sc,cam)},
+  // The next move, small, inside the card: its area is cleared first so the card shows through
+  next(m,t,x,y,w,h){const H=$('stage').clientHeight;pose({fist:m.fist,...m.f(t)});root.scale.x=1;wall.visible=!!m.wall;wall.position.z=m.wall||0;mt.visible=line.visible=false;cam.clearViewOffset();cam.aspect=1;cam.fov=m.low?20:24;cam.updateProjectionMatrix();place(m.view,m.low?.16:.08,m.low?6.4:5.4,m.low?.24:.87);
+   rn.setScissorTest(true);rn.setScissor(x,H-y-h,w,h);rn.setViewport(x,H-y-w,w,w);rn.render(sc,cam);rn.setScissorTest(false);rn.setViewport(0,0,$('stage').clientWidth,H);mt.visible=true},
   colour(){floorM.color.set(getComputedStyle($('mk')).color)},
   thumb(m,t,yaw,n=220){rn.setPixelRatio(1);rn.setSize(n,n,false);pose({fist:m.fist,...m.f(t)});wall.visible=!!m.wall;wall.position.z=m.wall||0;mt.visible=line.visible=false;root.scale.x=1;cam.clearViewOffset();cam.aspect=1;cam.fov=24;cam.updateProjectionMatrix();place(yaw,m.low?.16:.08,5.1,m.low?.36:.93);rn.render(sc,cam);const u=$('cv').toDataURL();mt.visible=true;W=0;return u}};
  const s=document.createElement('i');s.id='mk';s.style.cssText='color:var(--mat);display:none';document.body.append(s);g.colour();
@@ -340,7 +346,7 @@ function figure(){
 }
 
 /* ---------- Saved data ---------- */
-const LS='one-minute-moves',S={list:[],wt:155,wu:'lb',set:false,pace:1,snd:true,pin:false,plans:[],draft:null,voice:true,week:{},ask:{min:5,feel:'ok',quiet:false,stand:false}};
+const LS='one-minute-moves',S={list:[],wt:155,wu:'lb',set:false,pace:1,snd:true,pin:false,who:'',plans:[],draft:null,voice:true,week:{},ask:{min:5,feel:'ok',quiet:false,stand:false}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||'{}'))}catch(e){}
 const cleanP=d=>({id:String(d.id||''),name:String(d.name||'').slice(0,40),items:(Array.isArray(d.items)?d.items:[]).filter(i=>i in byId),per:[30,45,60,120].includes(+d.per)?+d.per:60,rest:[5,10,20,30].includes(+d.rest)?+d.rest:10,rounds:clamp(floor(+d.rounds)||1,1,5)});
 S.draft=cleanP(S.draft||{});const cleanW=w=>{const o={};for(let i=0;i<7;i++){const e=w?.[i];if(e&&typeof e.ref==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.since))o[i]={ref:e.ref.slice(0,60),since:e.since}}return o};S.week=cleanW(S.week);const keep=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
@@ -500,12 +506,21 @@ $('aKeep').onclick=()=>{const q={...S.auto,items:[...S.auto.items],id:'p'+Date.n
 
 /* ---------- Spoken cues ---------- */
 let voice=null,muted=false;const own='speechSynthesis'in window&&'SpeechSynthesisUtterance'in window;
-(async()=>{try{voice=await window.claude?.use?.('tts')||null}catch(e){}if(voice)ui()})();
+(async()=>{try{voice=await window.claude?.use?.('tts')||null}catch(e){}if(voice){ui();voices()}})();
 function canTalk(){return!muted&&!!(voice||own)}
-function say(x){if(!S.voice||!canTalk())return;try{if(voice)voice.speak(x,{language:'en'}).catch(e=>{if(e?.code==='not_granted'){muted=true;ui()}});else{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(x);u.lang='en-US';speechSynthesis.speak(u)}}catch(e){}}
-function hush(){try{if(voice)voice.stop().catch(()=>{});else if(own)speechSynthesis.cancel()}catch(e){}}
+// S.who: '' automatic, 'c:name' a Claude voice, 'd:id' a voice on this device
+const FEM=/female|zira|aria|jenny|michelle|\bana\b|\bava\b|emma|susan|hazel|sonia|libby|maisie|catherine|natasha|clara|linda|heera|neerja|samantha|victoria|karen|moira|tessa|fiona|allison|\bzoe\b|nicky|kate|serena|stephanie|martha|veena|isha|sandy|shelley|flo\b|joelle|noelle|kathy|vicki|\bmolly|\bemily|google us english/i,MAL=/\bmale|david|\bmark\b|\bguy\b|\bryan|george|james|william|liam|ravi|prabhat|\balex\b|daniel|\bfred\b|\btom\b|aaron|arthur|oliver|gordon|\blee\b|rishi|\breed\b|rocko|\beddy\b|nathan|evan|andrew|brian|christopher|eric|roger|steffan|thomas|connor|mitchell|luke|ralph|junior/i,ODD=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|grandma|grandpa|deranged|hysterical|princess|espeak/i;
+const mine=()=>own?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)&&!ODD.test(v.name)):[],kind=v=>/female/i.test(v.name)?'f':MAL.test(v.name)?'m':FEM.test(v.name)?'f':'o';
+const picked=()=>S.who.startsWith('d:')?mine().find(v=>v.voiceURI===S.who.slice(2)):null;
+function say(x,force){if(!(S.voice||force)||!canTalk())return;hush();const d=picked();try{if(voice&&!d)voice.speak(x,{language:'en',...(S.who.startsWith('c:')?{voice:S.who.slice(2)}:{})}).catch(e=>{if(e?.code==='not_granted'){muted=true;ui();voices()}});else if(own){const u=new SpeechSynthesisUtterance(x);u.lang=d?.lang||'en-US';if(d)u.voice=d;speechSynthesis.speak(u)}}catch(e){}}
+function hush(){try{if(voice)voice.stop().catch(()=>{})}catch(e){}try{if(own)speechSynthesis.cancel()}catch(e){}}
+function voices(){const L=$('who'),all=mine(),g=(n,a)=>{if(!a.length)return;const o=document.createElement('optgroup');o.label=n;a.forEach(([x,v])=>o.append(new Option(x,v)));L.append(o)},tidy=v=>v.name.replace(/^(Microsoft|Google|Apple) /,'').replace(/ Online \(Natural\)/,'').replace(/ - English.*$/,'').replace(/^US English$/,'US English (female)')+(/US$/i.test(v.lang)?'':', '+v.lang.slice(3)),of=k=>all.filter(v=>kind(v)===k).map(v=>[tidy(v),'d:'+v.voiceURI]);
+ L.textContent='';L.append(new Option('Automatic',''));if(voice)g('Claude voices',['buttery','airy','glassy','rounded'].map(v=>[v[0].toUpperCase()+v.slice(1),'c:'+v]));g('Female',of('f'));g('Male',of('m'));g('Other',of('o').slice(0,12));
+ L.value=S.who;if(L.selectedIndex<0)L.value='';$('hear').disabled=!canTalk();const no=own&&!of('f').length;$('vNote').hidden=canTalk()&&!no;$('vNote').textContent=canTalk()?'This browser doesn’t list any female English voices. Try the ones shown, or add more in your computer’s speech settings.':'This browser can’t speak, so you’ll get beeps and on-screen cues.'}
+$('who').onchange=e=>{S.who=e.target.value;keep();say('Hi, I’m your coach. Ready for one minute?',true)};$('hear').onclick=()=>say('Get ready. Squats. Ten seconds left.',true);
+if(own)try{speechSynthesis.addEventListener('voiceschanged',voices)}catch(e){}
 function setVoice(on){S.voice=on;keep();$('vox').checked=on;on?say('Spoken cues are on.'):hush();ui()}
-if(!canTalk()){$('vNote').textContent='This browser can’t speak, so you’ll get beeps and on-screen cues.';$('vNote').hidden=false}
+voices();
 
 /* ---------- My week ---------- */
 const DN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -540,7 +555,12 @@ function step(dt){
  }
  nums()}
 // 30 frames a second is plenty for a small window and leaves the computer free for the video
-function loop(now){requestAnimationFrame(loop);if(now-lt<30)return;const dt=min(.1,(now-lt)/1000||0);lt=now;step(dt);if(G)G.draw(M(),t,yaw,pit,half())}
+function loop(now){requestAnimationFrame(loop);if(now-lt<30)return;const dt=min(.1,(now-lt)/1000||0);lt=now;step(dt);const N=upNext(),C=$('next');if(N!==shownN){shownN=N;nt=0;if(N)C.lastElementChild.textContent=N.name;C.hidden=!N}nk+=((N?1:0)-nk)*min(1,dt*6);if(st==='run')nt+=dt;
+ if(G){G.draw(M(),t,yaw,pit,half(),nk*(C.offsetWidth||nw));if(N){nw=C.offsetWidth;const a=C.getBoundingClientRect(),b=$('stage').getBoundingClientRect();G.next(N,nt,a.left-b.left,a.top-b.top,a.width,a.height)}}}
+// What comes after this move, once 10 seconds or less are left
+let shownN=null,nt=0,nk=0,nw=0;
+function upNext(){if(st!=='run'&&!(st==='pause'&&was==='run'))return null;if(isP())return dur()-el<=10&&pi<steps()-1?LIB[byId[D().items[(pi+1)%D().items.length]]]:null;
+ return mode==='jump'&&rd<JUMPS.length-1&&(ROUND*M().T-t)/S.pace<=10?JUMPS[rd+1]:null}
 
 /* ---------- Its own small window (Claude desktop app) ---------- */
 const WIN={width:320,height:640,minWidth:240,minHeight:280},fit=on=>desk.window.setOptions(on?{...WIN,alwaysOnTop:true}:WIN);
